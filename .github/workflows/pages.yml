@@ -1,0 +1,55 @@
+name: Deploy SOLIS to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble site
+        run: |
+          mkdir -p _site/assets
+          cp index.html manifest.webmanifest sw.js _site/
+          base64 -d icons/apple-touch-icon.png.b64 > _site/apple-touch-icon.png
+          base64 -d icons/icon-192.png.b64 > _site/icon-192.png
+          base64 -d icons/icon-512.png.b64 > _site/icon-512.png
+          cat parts/part-*.b64 | base64 -d | tar -x -C _site
+          python3 - <<'PYEOF'
+          import hashlib, json, pathlib
+          man = json.loads(pathlib.Path("assets-manifest.json").read_text())
+          for rel, meta in man.items():
+              data = (pathlib.Path("_site") / rel).read_bytes()
+              assert len(data) == meta["bytes"], rel
+              assert hashlib.sha256(data).hexdigest() == meta["sha256"], rel
+          print("assets verified:", len(man))
+          PYEOF
+          ls -lh _site; du -sh _site/assets
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
