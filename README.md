@@ -84,3 +84,22 @@ https://desousarenan231-arch.github.io/solis/
   4. `index.html` + `sw.js` + `assets-manifest.json` + `README.md`
      (~1,05 MB) — dispara o workflow com o site completo.
 - Link: https://desousarenan231-arch.github.io/Solis/
+
+## Atualização v30 falas do boss (2026-12-30, preparada localmente)
+
+- Fonte: `Sombra_Vazia_v30_falas_do_boss_0_dsdp.html` (~29,5 MB) com branding
+  SOLIS (título, h2 oculto, tela de carregamento igual à publicada) e mídia
+  externalizada byte a byte (231 imagens incl. 12 AVIF do boss, 14 áudios MP3
+  — 8 da arena + 6 falas novas do boss —, 87 blocos svb-*): `index.html`
+  1.003.958 B (gzip ~343 KB).
+- Assets: 333 arquivos (21.589.755 B); vs. v29 publicada: 327 inalterados
+  (mesmos nomes), 0 alterados, 6 novos (`assets/snd-v30-001..006.mp3`,
+  135.630 B no total), 0 removidos.
+- Delta emendado no mesmo tar: parts 01–07 intactas no repo; só
+  `parts/part-08.b64` muda (3.958.360 B).
+- Cache do service worker: `solis-v1.3`.
+- Publicação = 2 pushes (aprovações), nesta ordem:
+  1. `parts/part-08.b64` (3.958.360 B)
+  2. `index.html` + `sw.js` + `assets-manifest.json` + `README.md`
+     (~1,05 MB) — dispara o workflow com o site completo.
+- Link: https://desousarenan231-arch.github.io/Solis/

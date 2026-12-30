@@ -1,5 +1,5 @@
 // SOLIS service worker — cache version bumps with each game release.
-const CACHE = 'solis-v1.2';
+const CACHE = 'solis-v1.3';
 const CORE = ['manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (event) => {

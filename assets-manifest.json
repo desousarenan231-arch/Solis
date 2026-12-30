@@ -959,6 +959,30 @@
   "bytes": 61924,
   "sha256": "2f254a18f39e9b4dd405f24442ad18064ad4c1ad630ceb7a3096d2a47c148427"
  },
+ "assets/snd-v30-001.mp3": {
+  "bytes": 16749,
+  "sha256": "d3713585bfb0edd72e34caed16022b87675bad4c1021e466ba0cbf602f23276d"
+ },
+ "assets/snd-v30-002.mp3": {
+  "bytes": 14157,
+  "sha256": "42413dd70bb141974ef14e6ec716592ba976c1ce15531ec7d3415c025388ecee"
+ },
+ "assets/snd-v30-003.mp3": {
+  "bytes": 41229,
+  "sha256": "72a05fc11109dc6f89df6068c11586894acdeed2cc1cbae1335753429e2d77ae"
+ },
+ "assets/snd-v30-004.mp3": {
+  "bytes": 16173,
+  "sha256": "8230e6ea9361386fc6d55b2db64586473f02a19f30cdbecb0a65b97fa74ee287"
+ },
+ "assets/snd-v30-005.mp3": {
+  "bytes": 19629,
+  "sha256": "a4bb15dcb7c69bdf5e99a5616667f09d3c5c2d26ca91faac78e80388cc29a088"
+ },
+ "assets/snd-v30-006.mp3": {
+  "bytes": 27693,
+  "sha256": "8136f4e42d8909518925765824d50a8c7c833023bd4ed7637380c3c8ff64190c"
+ },
  "assets/svb-c-room-10.webp": {
   "bytes": 66030,
   "sha256": "2a82fa1e276504403754d82f1e2fa46a1078787239cae05d262555e21beebecd"

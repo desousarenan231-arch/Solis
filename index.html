@@ -457,12 +457,32 @@ const BORIG="assets/img-v29-013.webp";
 const BOCAI="assets/img-v29-014.webp";
 /* camadas do terraco do chefe (GERADO por boss/terraco_paint.js) */
 const BORM={"sky":"assets/img-v29-015.webp","far":"assets/img-v29-016.webp","mid":"assets/img-v29-017.webp","near":"assets/img-v29-018.webp","front":"assets/img-v29-019.webp","mist":"assets/img-v29-020.webp"};
+/* falas do chefe (audios do usuario) */
+const BOVOZ0=BOSND.length;BOSND.push("assets/snd-v30-001.mp3","assets/snd-v30-002.mp3","assets/snd-v30-003.mp3","assets/snd-v30-004.mp3","assets/snd-v30-005.mp3","assets/snd-v30-006.mp3");
 /* ===== CHEFE: SAMURAI SOMBRIO (vindo da arena "arena-samurai-leve") =====
    A logica do chefe roda nas MEDIDAS DA ARENA (chao = 300) e e convertida para o jogo por 4/3 (a mesma relacao do heroi: .375 -> .5).
    Golpes, tempos, alcances e sons = os da arena. GERADO por boss/make_boss.py (nao editar a mao). */
 const BOSSM=(function(){
 const BOK=4/3,BOGY=300,BOHPMAX=300;                 /* 300 de vida = 30 golpes do heroi (10 cada, como na arena) */
 const BOW={ox:30,fy:400,w:855};                     /* x_jogo = ox + xa*BOK ; y_jogo = fy + (ya-BOGY)*BOK ; w = largura na medida da arena */
+/* v30: ritmo da luta [ate metade da vida, depois]. Golpes, dano e alcance sao os mesmos.
+   vel = velocidade dos golpes · pausa = respiro depois de um golpe (s) · recarga = quao rapido cada golpe volta · anda = passo (medidas da arena) */
+const BODIF={vel:[1.2,1.35],pausa:[.5,.25],recarga:[1.6,2.1],anda:[82,94]};
+const boFase=m=>(m.hp<=BOHPMAX/2?1:0);
+/* falas: [indice do audio, legenda, duracao em s] */
+const BOFALA={fraco:[0,'Você é fraco.',2.1],peguei:[1,'Peguei você.',1.7],entrada:[2,'',5.1],chega:[3,'Chega de brincadeira.',2],descanse:[4,'Descanse com os outros.',2.4],fim:[5,'Enfim... posso descansar.',3.4]};
+const boF={txt:'',ate:0,livre:0,para:null,ultima:''};
+function boFala(k,forca){
+  const f=BOFALA[k],now=performance.now();if(!f||(!forca&&now<boF.livre))return false;
+  if(boF.para)boF.para();
+  boF.para=SND.play(BOVOZ0+f[0],1.5,0,true)||null;boF.txt=f[1];boF.ate=now+f[2]*1000+300;boF.livre=now+f[2]*1000+600;boF.ultima=k;return true;
+}
+function boLegenda(y){
+  const resta=boF.ate-performance.now();if(!boF.txt||resta<=0||!enemies.some(e=>e.bo))return;
+  ctx.save();ctx.globalAlpha=Math.min(1,resta/300);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='italic 600 10px Cinzel, Georgia, serif';
+  const s='“'+boF.txt+'”',w=ctx.measureText(s).width+18;
+  ctx.fillStyle='rgba(4,4,10,.66)';ctx.fillRect(W/2-w/2,y-8,w,16);ctx.fillStyle='#e8f6f4';ctx.fillText(s,W/2,y+.5);ctx.restore();
+}
 const boGX=x=>BOW.ox+x*BOK,boGY=y=>BOW.fy+(y-BOGY)*BOK,boAX=x=>(x-BOW.ox)/BOK,boAY=y=>BOGY+(y-BOW.fy)/BOK;
 const boClamp=(v,a,b)=>(v<a?a:v>b?b:v),boLerp=(a,b,t)=>a+(b-a)*t,boSign=v=>(v>0?1:v<0?-1:0),boRnd=(a,b)=>a+Math.random()*(b-a);
 const boOv=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
@@ -496,6 +516,7 @@ function boBlit(g,e,white,sx,sy){   /* e = [pagina,x,y,w,h, dx,dy,dw,dh] ; (sx,s
 }
 
 /* ---------- som: os audios da arena, no mesmo contexto de audio do jogo ---------- */
+let boRitmo=1;
 const SND=(function(){
   let ac=null,master=null,bufs=[];
   function prep(){
@@ -508,7 +529,7 @@ const SND=(function(){
   return {prep,
     play(i,vol,pan,still){
       if(!prep()||ac.state!=='running'||!bufs[i]||vol<.02)return;
-      const s=ac.createBufferSource(),g=ac.createGain();s.buffer=bufs[i];s.playbackRate.value=still?1:.97+Math.random()*.06;g.gain.value=vol;s.connect(g);
+      const s=ac.createBufferSource(),g=ac.createGain();s.buffer=bufs[i];s.playbackRate.value=(still?1:.97+Math.random()*.06)*(i>=2&&i<=7?boRitmo:1);g.gain.value=vol;s.connect(g);
       if(ac.createStereoPanner){const p2=ac.createStereoPanner();p2.pan.value=boClamp(pan||0,-1,1);g.connect(p2);p2.connect(master)}else g.connect(master);
       s.start();
       return function(){try{g.gain.setTargetAtTime(0,ac.currentTime,.04);s.stop(ac.currentTime+.2)}catch(_){}};
@@ -553,12 +574,13 @@ function boDamage(g,dmg,dir,kx,ky){
     sp(p.x+p.w/2+p.face*14,p.y+24,perfect?22:10,perfect?'#fff0b0':'#cfd6ee',perfect?200:110);sfx(perfect?'parry':'block');
     return true;
   }
-  p.hp-=dmg>=16?1:.5;p.inv=.8;p.stun=Math.max(p.stun,.3);
+  const bm=enemies.find(e=>e.bo);p.hp-=dmg>=16?1:.5;p.inv=.8/(bm?BODIF.vel[boFase(bm.m)]:1);p.stun=Math.max(p.stun,.3);
   if(p.dashT>0)p.dashCd=DK_CD;p.dashT=0;akCancel();p.atkT=0;
   if(!presa){p._hdAt=t;p._hdS=(dir||1)*p.face;p.vx=(dir||1)*Math.min(300,Math.max(150,kx*BOK*.85));if(ky>200){p.vy=Math.min(700,ky*BOK);p.onGround=false}}
   freeze=Math.max(freeze,.06);shake=Math.max(shake,6);
   sp(p.x+p.w/2,p.y+22,10,'#d4513f');
-  if(p.hp<=0){p.hp=0;p.dead=DEAD_T;boCaught=false;BOP.grabT=-9;p._hdAt=null;sp(p.x+p.w/2,p.y+22,26,'#dfe3ef',160)}
+  if(p.hp>0&&bm&&bm.m.atk!==AGARRAO&&bm.m.atk!==CACADA&&BOG.time>=(bm.prox||0)&&boFala('fraco'))bm.prox=BOG.time+14;
+  if(p.hp<=0){boFala('descanse',true);p.hp=0;p.dead=DEAD_T;boCaught=false;BOP.grabT=-9;p._hdAt=null;sp(p.x+p.w/2,p.y+22,26,'#dfe3ef',160)}
   return true;
 }
 
@@ -896,11 +918,12 @@ const def = {
     if (m.state === 'dead') return;
     d.clock += dt; if (m.atk) d.last[m.atk.id] = d.clock;
     m.vy = 0; m.y = GY; m.onGround = true;
-    if (d.giroCd > 0) d.giroCd -= dt;
-    if (d.saltoCd > 0) d.saltoCd -= dt;
-    if (d.emboCd > 0) d.emboCd -= dt;
+    const rc = dt * BODIF.recarga[boFase(m)];
+    if (d.giroCd > 0) d.giroCd -= rc;
+    if (d.saltoCd > 0) d.saltoCd -= rc;
+    if (d.emboCd > 0) d.emboCd -= rc;
     if (d.cacaCd > 0) d.cacaCd -= dt;
-    if (d.agarCd > 0) d.agarCd -= dt;
+    if (d.agarCd > 0) d.agarCd -= rc;
     if (g && m.state !== 'attack' && querCacar(m, g)) m.cd = 0;   // o pulo não espera o intervalo dos outros golpes
     const ambush = m.state === 'attack' && m.atk === EMBOSCADA;
     const spinning = m.state === 'attack' && (m.atk === CICLONE || m.atk === SALTOATK || m.atk === CACADA || m.atk === AGARRAO || ambush);
@@ -915,7 +938,7 @@ const def = {
     }
     if (d.fade > 0) d.fade = Math.max(0, d.fade - dt);
     if (walking) {
-      d.wf = (d.wf + dt * 24 * Math.min(1.4, Math.abs(m.vx) / WALK_V)) % 32;   // ritmo do ciclo acompanha a velocidade real
+      d.wf = (d.wf + dt * 24 * Math.min(1.65, Math.abs(m.vx) / WALK_V)) % 32;   // ritmo do ciclo acompanha a velocidade real
       const f = Math.floor(d.wf);
       if (d.lastF >= 0 && f !== d.lastF) {
         for (let i = 0; i < 2; i++) {
@@ -995,17 +1018,17 @@ function boPhysics(m,dt){
   m.x=boClamp(m.x,20,MT.WORLD-20);
 }
 function startAttack(g,m,a){
-  m.atk=a;m.phase='windup';m.pst=0;m.hitDone=false;m.state='attack';m.st=0;
+  boRitmo=BODIF.vel[boFase(m)];m.atk=a;m.phase='windup';m.pst=0;m.hitDone=false;m.state='attack';m.st=0;
   if(!m.forced)m.face=g.player.x>=m.x?1:-1;
   if(a.onStart)a.onStart(m,g);
 }
 function endAttack(m,natural){
   const a=m.atk;if(!a)return;if(a.onEnd)a.onEnd(m,BOG);
-  m.atk=null;m.phase='';m.cd=a.cooldown;if(natural!==false){setState(m,'idle');m.mode='chase'}
+  m.atk=null;m.phase='';m.cd=BODIF.pausa[boFase(m)];if(natural!==false){setState(m,'idle');m.mode='chase'}
 }
 const boRA={x:0,y:0,w:0,h:0},boRB={x:0,y:0,w:0,h:0};
 function tickAttack(g,m,dt){
-  const a=m.atk;m.pst+=dt;
+  const a=m.atk;m.pst+=dt*BODIF.vel[boFase(m)];
   if(m.phase==='windup'){
     if(a.onWind)a.onWind(m,g,dt,m.pst/a.windup);
     if(m.pst>=a.windup){m.phase='active';m.pst=0;m.hitDone=false;if(a.onActive)a.onActive(m,g)}
@@ -1025,7 +1048,7 @@ function think(g,m,dt){
   if(!g.opt.ai){setState(m,'idle');return}
   m.mode='chase';m.face=dx>=0?1:-1;
   if(m.cd<=0)for(const a of def.order(m,g))if(m.dist>=a.min&&m.dist<=a.max&&(!a.can||a.can(m,g))){startAttack(g,m,a);return}
-  if(adx>(ai.stop||16)){boGroundMove(m,dt,q.x,ai.walk);setState(m,'walk')}else setState(m,'idle');
+  if(adx>(ai.stop||16)){boGroundMove(m,dt,q.x,BODIF.anda[boFase(m)]);setState(m,'walk')}else setState(m,'idle');
 }
 function updateMonster(g,m,dt){
   m.t+=dt;m.st+=dt;if(m.cd>0)m.cd-=dt;if(m.flash>0)m.flash-=dt;
@@ -1081,6 +1104,7 @@ function updB(e,dt){
   if(e.st==='intro'){
     e.sT+=dt;m.t+=dt;m.face=p.x+p.w/2<boGX(m.x)?-1:1;
     if(Math.random()<.5)boEmit(BOG,m.x+boRnd(-40,40),GY-2,1,{sx:8,spd:30,up:90,life:.7,size:2.4,col:Math.random()<.5?'#3fd0c4':'#123a3c',grav:-60});
+    if(e.sT>.8&&!e.ola){e.ola=true;boFala('entrada',true)}
     if(e.sT>=BOINTRO){e.st='combat';m.cd=.9;m.d.sam.mode='idle';m.d.sam.prev=null;m.d.sam.fade=0}
     boParts(dt);boSync(e);return;
   }
@@ -1090,9 +1114,18 @@ function updB(e,dt){
   boParts(dt);boFx();
   boCaught=m.state==='attack'&&!!m.d.sam.caught&&p.dead<=0;
   if(boCaught||(boHeldNow()&&p.dead<=0))boHoldHero();
+  if(boCaught&&!e.pegou)boFala('peguei',true);
+  e.pegou=boCaught;
+  if(e.st==='combat'&&p.dead<=0){
+    if(!e.ola){e.ola=true;boFala('entrada',true)}
+    if(boFase(m)&&!e.f2){e.f2=true;boFala('chega',true);shake=Math.max(shake,5);boEmit(BOG,m.x,GY-40,30,{sx:26,spd:110,up:130,life:.8,size:3,col:'#3fd0c4',grav:-40})}
+    if(e.prox===undefined)e.prox=BOG.time+12;
+    if(BOG.time>=e.prox+8&&boFala('fraco'))e.prox=BOG.time+14;
+  }
   e.flash=m.flash;
   if(e.st==='dying'){
     e.sT+=dt;
+    if(e.sT>1.2&&!e.adeus){e.adeus=true;boFala('fim',true)}
     if(!e.paid&&e.sT>5){e.paid=true;p.ess+=10;say('SAMURAI SOMBRIO DERROTADO',4)}
   }
   boSync(e);
@@ -1106,7 +1139,7 @@ function hurtBoss(e){
   if(m.hp<=0){
     m.hp=0;if(m.state==='attack')endAttack(m,false);
     m.state='dead';m.st=0;m.forced=null;m.hidden=false;def.onDie(m,BOG);boCaught=false;BOP.grabT=-9;
-    e.st='dying';e.sT=0;shake=9;freeze=.2;sfx('break');
+    e.st='dying';e.sT=0;shake=9;freeze=.2;sfx('break');if(boF.para){boF.para();boF.para=null}boF.ate=0;boF.livre=0;
     return;
   }
   m.vx+=p.face*20;
@@ -1194,7 +1227,7 @@ function bossHud(){
   ctx.restore();
 }
 
-return {mkBoss,updB,hurtBoss,drawBoss,bossHud,boOver,boDrawHeld,boLoad,boFree,boHeldNow,boHoldHero,boReflect,boWake,BOI,BOW,BOP,BOG,def,get caught(){return boCaught}};
+return {boLegenda,boF,BODIF,prepSom:()=>SND.prep(),mkBoss,updB,hurtBoss,drawBoss,bossHud,boOver,boDrawHeld,boLoad,boFree,boHeldNow,boHoldHero,boReflect,boWake,BOI,BOW,BOP,BOG,def,get caught(){return boCaught}};
 })();
 const {mkBoss,updB,hurtBoss,drawBoss,bossHud,boOver,boDrawHeld,boLoad,boFree,boHeldNow,boHoldHero}=BOSSM,BOI=BOSSM.BOI;
 /* ===== TERRACO DAS MIL LAMINAS (arena aberta do Samurai Sombrio) =====
@@ -1320,7 +1353,7 @@ const BOSHOT=[
 const BOWAKE=7.3,BONOME=10.5,BOFIM=12.2,BOVOLTA=.9;
 function boCineStart(){
   Object.assign(boCine,{on:true,seen:true,t:0,skip:false,bars:0,back:null});
-  banner=0;msg.t=0;p.vx=0;clearInp();
+  banner=0;msg.t=0;p.vx=0;clearInp();BOSSM.prepSom();
   document.body.classList.add('bocine');
   boCineCam(BOSHOT[0][2]);
 }
@@ -9011,7 +9044,7 @@ function render(){
   if(CUR.nr)nrDrawOver();else if(!boz)drawMistFx(.8,226,H,.1,3);
   if(VIGW!==W)mkVig();ctx.drawImage(VIG,0,0,W,H);
   if(CUR.sv){sv1PkFade();sv4Fade()}
-  if(boz&&boCine.on)boCineOver();else{hud();bossHud();}
+  if(boz&&boCine.on){boCineOver();BOSSM.boLegenda(H-15)}else{hud();bossHud();BOSSM.boLegenda(40)}
   if(!atlasOK){ctx.fillStyle='#e1e5f2';ctx.font='600 10px Inter, sans-serif';ctx.textAlign='center';ctx.fillText(atlasErr?'Não foi possível carregar o personagem':'Carregando personagem...',W/2,H/2+30);ctx.textAlign='left'}
   if(p.inv>.9&&p.dead<=0){ctx.fillStyle='rgba(212,81,63,'+((p.inv-.9)*1.2)+')';ctx.fillRect(0,0,W,H)}
   if(banner>0){
