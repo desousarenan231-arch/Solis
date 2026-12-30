@@ -1,9 +1,9 @@
 // SOLIS service worker — cache version bumps with each game release.
-const CACHE = 'solis-v1.1';
+const CACHE = 'solis-v1.2';
 const CORE = ['manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (event) => {
-  // Precache only the small files; the ~21MB index.html is cached at runtime
+  // Precache only the small files; index/assets are cached at runtime
   // (below) so a quota failure there can never break installation.
   event.waitUntil(
     caches.open(CACHE)
@@ -30,8 +30,7 @@ self.addEventListener('fetch', (event) => {
   const isIndex = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
   if (isIndex) {
     // Stale-while-revalidate: instant (offline-capable) start from cache,
-    // fresh copy fetched in the background for the next launch. Caching the
-    // 21MB page may fail on iOS quota — that failure is swallowed.
+    // fresh copy fetched in the background for the next launch.
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
         const cached = await cache.match('index.html', { ignoreSearch: true });
@@ -45,14 +44,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Assets (images), icons, manifest: cache-first, cached individually on first use.
+  // Assets (images/audio), icons, manifest: cache-first, cached individually
+  // on first use. Match ONLY the current cache so a same-named asset changed
+  // in this release is never served stale from the previous version's cache.
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => cached || fetch(req).then((res) => {
-      if (res && res.ok) {
-        const copy = res.clone();
-        caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
-      }
-      return res;
-    }))
+    caches.open(CACHE).then((cache) => cache.match(req, { ignoreSearch: true }).then((cached) =>
+      cached || fetch(req).then((res) => {
+        if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
+        return res;
+      })))
   );
 });

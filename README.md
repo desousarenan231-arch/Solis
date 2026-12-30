@@ -64,3 +64,23 @@ https://desousarenan231-arch.github.io/solis/
 - `icons/*.png.b64` — ícones em base64, decodificados no workflow.
 - `manifest.webmanifest`, `sw.js` — PWA (nome/ícone/tela cheia + cache offline).
 - `.github/workflows/pages.yml` — monta `_site/` e publica no GitHub Pages.
+
+## Atualização v29 Samurai Sombrio (2026-12-29, preparada localmente)
+
+- Fonte: `Sombra_Vazia_v29_Samurai_Sombrio_1_vafp.html` (~29,3 MB) com branding
+  SOLIS (título, h2 oculto, tela de carregamento igual à v1.1) e mídia
+  externalizada byte a byte (231 imagens incl. 12 AVIF do boss, 8 áudios MP3
+  da arena, 87 blocos svb-*): `index.html` ~1,0 MB (gzip ~342 KB).
+- Assets: 327 arquivos (~21,5 MB); vs. publicado: 287 inalterados (mesmos
+  nomes), 4 alterados, 36 novos, 6 removidos (ficam no repo, sem referência).
+- Delta emendado no mesmo tar: parts 01–05 intactas no repo; parts 06–08
+  novas/alteradas (o workflow existente faz um decode + tar só, então o delta
+  vai dentro do mesmo arquivo tar, sobrescrevendo os 4 assets alterados).
+- Cache do service worker: `solis-v1.2`.
+- Publicação = 4 pushes (aprovações), nesta ordem:
+  1. `parts/part-06.b64` (4.000.000 B)
+  2. `parts/part-07.b64` (4.000.000 B)
+  3. `parts/part-08.b64` (3.763.116 B)
+  4. `index.html` + `sw.js` + `assets-manifest.json` + `README.md`
+     (~1,05 MB) — dispara o workflow com o site completo.
+- Link: https://desousarenan231-arch.github.io/Solis/
