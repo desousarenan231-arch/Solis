@@ -1,5 +1,5 @@
 // SOLIS service worker — cache version bumps with each game release.
-const CACHE = 'solis-v1.3';
+const CACHE = 'solis-v1.4';
 const CORE = ['manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -29,16 +29,18 @@ self.addEventListener('fetch', (event) => {
 
   const isIndex = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
   if (isIndex) {
-    // Stale-while-revalidate: instant (offline-capable) start from cache,
-    // fresh copy fetched in the background for the next launch.
+    // Network-first (fix 2026-12-30): a stale cached index kept iPhones on the
+    // previous game version (boss voice lines missing). Fresh index whenever
+    // online; cache only as offline fallback.
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
-        const cached = await cache.match('index.html', { ignoreSearch: true });
-        const network = fetch(req).then((res) => {
+        try {
+          const res = await fetch(req);
           if (res && res.ok) cache.put('index.html', res.clone()).catch(() => {});
           return res;
-        }).catch(() => cached);
-        return cached || network;
+        } catch (_) {
+          return (await cache.match('index.html', { ignoreSearch: true })) || Response.error();
+        }
       })
     );
     return;

@@ -474,11 +474,10 @@ const BOFALA={fraco:[0,'Você é fraco.',2.1],peguei:[1,'Peguei você.',1.7],ent
 const boF={txt:'',ate:0,livre:0,para:null,ultima:''};
 function boFala(k,forca){
   const f=BOFALA[k],now=performance.now();if(!f||(!forca&&now<boF.livre))return false;
-  if(boF.para)boF.para();
-  boF.para=SND.play(BOVOZ0+f[0],1.5,0,true)||null;boF.txt=f[1];boF.ate=now+f[2]*1000+300;boF.livre=now+f[2]*1000+600;boF.ultima=k;return true;
+  if(boF.para){try{boF.para()}catch(_){}}boF.para=null;boF.txt=f[1];boF.ate=now+f[2]*1000+300;boF.livre=now+f[2]*1000+600;boF.ultima=k;const idx=BOVOZ0+f[0];const tenta=()=>{try{const pp=SND.play(idx,1.5,0,true);if(pp){boF.para=pp;return true}}catch(_){}return false};if(!tenta()){let n=0;const iv=setInterval(()=>{if(boF.ultima!==k||++n>28){clearInterval(iv);return}if(tenta()){clearInterval(iv);boF.ate=Math.max(boF.ate,performance.now()+f[2]*1000)}},250)}return true;
 }
 function boLegenda(y){
-  const resta=boF.ate-performance.now();if(!boF.txt||resta<=0||!enemies.some(e=>e.bo))return;
+  const resta=boF.ate-performance.now();if(!boF.txt||resta<=0)return;
   ctx.save();ctx.globalAlpha=Math.min(1,resta/300);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='italic 600 10px Cinzel, Georgia, serif';
   const s='“'+boF.txt+'”',w=ctx.measureText(s).width+18;
   ctx.fillStyle='rgba(4,4,10,.66)';ctx.fillRect(W/2-w/2,y-8,w,16);ctx.fillStyle='#e8f6f4';ctx.fillText(s,W/2,y+.5);ctx.restore();
@@ -518,17 +517,17 @@ function boBlit(g,e,white,sx,sy){   /* e = [pagina,x,y,w,h, dx,dy,dw,dh] ; (sx,s
 /* ---------- som: os audios da arena, no mesmo contexto de audio do jogo ---------- */
 let boRitmo=1;
 const SND=(function(){
-  let ac=null,master=null,bufs=[];
+  let ac=null,master=null,bufs=[],loading=[];
   function prep(){
     const a=audio();if(!a)return null;
-    if(a!==ac){ac=a;master=a.createGain();master.gain.value=.6;master.connect(a.destination);bufs=[];
-      BOSND.forEach((uri,i)=>{if(!uri)return;fetch(uri).then(r=>{if(!r.ok)throw new Error(uri+' '+r.status);return r.arrayBuffer()}).then(buf=>a.decodeAudioData(buf,b=>{bufs[i]=b},()=>{})).catch(()=>{})});
-    }
+    if(a.state&&a.state!=='running'&&a.resume)a.resume().catch(()=>{});
+    if(a!==ac){ac=a;master=a.createGain();master.gain.value=.6;master.connect(a.destination);bufs=[];loading=[]}
+    BOSND.forEach((uri,i)=>{if(!uri||bufs[i]||loading[i])return;loading[i]=true;fetch(uri).then(r=>{if(!r.ok)throw new Error(uri+' '+r.status);return r.arrayBuffer()}).then(buf=>new Promise((res,rej)=>{let done=false;const ok=b=>{if(!done){done=true;bufs[i]=b;res()}};try{const pr=a.decodeAudioData(buf,ok,e=>{if(!done){done=true;rej(e)}});if(pr&&pr.then)pr.then(ok,e=>{if(!done){done=true;rej(e)}})}catch(e){rej(e)}})).catch(()=>{}).then(()=>{loading[i]=false})});
     return ac;
   }
   return {prep,
     play(i,vol,pan,still){
-      if(!prep()||ac.state!=='running'||!bufs[i]||vol<.02)return;
+      if(!prep()||vol<.02)return;if(ac.state!=='running'){if(ac.resume)ac.resume().catch(()=>{});if(!bufs[i])return}if(!bufs[i])return;
       const s=ac.createBufferSource(),g=ac.createGain();s.buffer=bufs[i];s.playbackRate.value=(still?1:.97+Math.random()*.06)*(i>=2&&i<=7?boRitmo:1);g.gain.value=vol;s.connect(g);
       if(ac.createStereoPanner){const p2=ac.createStereoPanner();p2.pan.value=boClamp(pan||0,-1,1);g.connect(p2);p2.connect(master)}else g.connect(master);
       s.start();
@@ -1454,7 +1453,7 @@ function sp(x,y,n,c,v=120){
 let AC=null;const NB={};
 /* VOLUME GERAL DOS SONS: 1 = volume antigo. Para mais baixo/alto, mude este numero (ex.: .3 = bem baixo) */
 const SND_VOL=.4;
-function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(_){AC=null}return AC}
+function audio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended'||AC.state==='interrupted')AC.resume()}catch(_){AC=null}return AC}
 /* barramento de audio: compressor (evita estourar) + reverb curto de caverna + ruido branco em cache */
 function sfxBus(a){
   if(NB.bus&&NB.ac===a)return NB.bus;NB.ac=a;
@@ -9659,7 +9658,7 @@ function nrDrawOver() {
 }
 
 function startGame(){
-  if(started)return;started=true;audio();
+  if(started)return;started=true;audio();try{BOSSM.prepSom()}catch(_){}
   const o=document.getElementById('start');if(o)o.hidden=true;
   goFull();
   startTR({mode:'walk',to:NR_ID,tx:null,ty:null,face:1,vis:false}); /* ponto de entrada = VALE DO SINO PARTIDO (nova regiao inicial); a saida leste leva a SVW.entry (Boca da Toca) */

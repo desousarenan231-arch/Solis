@@ -103,3 +103,6 @@ https://desousarenan231-arch.github.io/solis/
   2. `index.html` + `sw.js` + `assets-manifest.json` + `README.md`
      (~1,05 MB) — dispara o workflow com o site completo.
 - Link: https://desousarenan231-arch.github.io/Solis/
+
+## Correção falas do boss no iPhone (2026-12-30)
+Cache solis-v1.4, index network-first, preload/retry do áudio do boss e legenda desacoplada do áudio. Assets inalterados.
