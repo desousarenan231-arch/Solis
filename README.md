@@ -106,3 +106,6 @@ https://desousarenan231-arch.github.io/solis/
 
 ## Correção falas do boss no iPhone (2026-12-30)
 Cache solis-v1.4, index network-first, preload/retry do áudio do boss e legenda desacoplada do áudio. Assets inalterados.
+
+## Atualização v1.7 (2027-01-02)
+Mesma atualização do Android v1.7 publicada no iPhone/web: index novo + 357 assets (280 inalterados, 77 novos, 47 antigos sem referência), cache `solis-v1.7`. Link: https://desousarenan231-arch.github.io/Solis/
