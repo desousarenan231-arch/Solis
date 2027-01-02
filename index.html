@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+<script>if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){var __svRecarregou=false,__svTinha=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(__svRecarregou||!__svTinha)return;__svRecarregou=true;try{if(!sessionStorage.getItem('sv-sw-reload')){sessionStorage.setItem('sv-sw-reload','1');location.reload()}}catch(_){}});addEventListener('load',function(){navigator.serviceWorker.register('sw.js').then(function(r){return r.update()}).catch(function(){})})}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@500;600&display=swap">
 <style>
 /* Layout: jogo em paisagem, tela cheia; controles de polegar sobre o jogo nos cantos. Em retrato, aviso para girar o celular. Tema escuro fixo, por escolha. */
@@ -10014,13 +10014,37 @@ async function doCache(db){
     r.onsuccess=()=>{const b=r.result;if(b&&b.size===a[1])guarda(a,b);ok()};r.onerror=()=>ok()}catch(_){ok()}})));
 }
 function paraCache(db,a,b){if(db)try{db.transaction('a','readwrite').objectStore('a').put(b,chave(a))}catch(_){}}
-async function daPasta(){
-  async function um(a){const r=await fetch('assets/'+a[0]);if(!r.ok)return false;const b=await r.blob();if(b.size!==a[1])return false;
-    guarda(a,new Blob([b],{type:TIPO[a[0].split('.').pop()]}));return true}
-  const f=falta();if(!f.length)return;
-  try{if(!await um(f[0]))return}catch(_){return}   /* o navegador não deixa ler a pasta: vai para os ZIPs */
-  let i=1;const fila=async()=>{while(i<f.length){const a=f[i++];try{await um(a)}catch(_){}}};
-  await Promise.all([1,2,3,4,5,6].map(fila));
+async function daPasta(db){
+  /* Correção iPhone 2027-01-02: uma passada só, sem retry e sem guardar no
+     IndexedDB fazia qualquer falha individual de rede/cache no Safari cair
+     direto no seletor de ZIPs mesmo com os assets no servidor. Agora: várias
+     passadas com espera crescente, cache-bust nas retentativas (fura cache
+     velho do service worker), timeout por arquivo, 3 downloads por vez e
+     cada asset baixado fica guardado no aparelho. ZIP só se, depois de tudo
+     isso, ainda faltar arquivo (ex.: index aberto direto do arquivo local). */
+  async function um(a,tent){
+    const ctl=('AbortController' in window)?new AbortController():null;
+    const relogio=ctl?setTimeout(()=>ctl.abort(),45000):null;
+    try{
+      const url='assets/'+a[0]+(tent>0?'?svr='+tent+'-'+a[2]:'');
+      const r=await fetch(url,ctl?{signal:ctl.signal}:{});
+      if(!r.ok)return false;
+      const b=await r.blob();
+      if(b.size!==a[1])return false;
+      const blob=new Blob([b],{type:TIPO[a[0].split('.').pop()]});
+      guarda(a,blob);paraCache(db,a,blob);return true;
+    }finally{if(relogio)clearTimeout(relogio)}
+  }
+  if(location.protocol==='file:')return; /* arquivo local: fetch de assets/ é bloqueado, vai direto aos ZIPs */
+  for(let tent=0;tent<5&&falta().length;tent++){
+    if(tent>0){diz('Tentando de novo ('+(tent+1)+'/5)… faltam '+falta().length+' arquivos');
+      await new Promise(r=>setTimeout(r,1200*tent));}
+    const f=falta();let i=0,baixou=0;
+    const fila=async()=>{while(i<f.length){const a=f[i++];
+      try{if(await um(a,tent))baixou++}catch(_){}}};
+    await Promise.all([1,2,3].map(fila));
+    if(!baixou&&tent>=1)break; /* servidor realmente inacessível: não insistir */
+  }
 }
 /* leitor de ZIP (sem bibliotecas) */
 async function lerZip(arq,db){
@@ -10064,7 +10088,7 @@ function pedirZips(db){
   try{
     const db=await banco();
     await doCache(db);
-    await daPasta();
+    await daPasta(db);
     if(falta().length)await pedirZips(db);
     diz('Abrindo o jogo…');
     window.SV_JOGO();

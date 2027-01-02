@@ -1,5 +1,5 @@
 // SOLIS service worker — cache version bumps with each game release.
-const CACHE = 'solis-v1.7';
+const CACHE = 'solis-v1.8';
 const CORE = ['manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -50,7 +50,7 @@ self.addEventListener('fetch', (event) => {
   // on first use. Match ONLY the current cache so a same-named asset changed
   // in this release is never served stale from the previous version's cache.
   event.respondWith(
-    caches.open(CACHE).then((cache) => cache.match(req, { ignoreSearch: true }).then((cached) =>
+    caches.open(CACHE).then((cache) => cache.match(req).then((cached) =>
       cached || fetch(req).then((res) => {
         if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
         return res;

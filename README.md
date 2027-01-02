@@ -109,3 +109,16 @@ Cache solis-v1.4, index network-first, preload/retry do áudio do boss e legenda
 
 ## Atualização v1.7 (2027-01-02)
 Mesma atualização do Android v1.7 publicada no iPhone/web: index novo + 357 assets (280 inalterados, 77 novos, 47 antigos sem referência), cache `solis-v1.7`. Link: https://desousarenan231-arch.github.io/Solis/
+
+## Correção iPhone tela de ZIPs (2027-01-02)
+Chefe testou no iPhone e caiu em "Escolher os ZIPs / Falta: assets_parte1.zip"
+mesmo com 357/357 assets no ar. Causa: o carregador fazia uma única passada
+de fetch sem retry, não guardava no IndexedDB o que baixava do servidor e
+qualquer falha individual de rede/cache no Safari caía direto no seletor.
+Correção: até 5 passadas com espera crescente, cache-bust nas retentativas,
+timeout por arquivo, 3 downloads por vez, assets baixados guardados no
+IndexedDB, service worker com match exato de URL e update forçado com
+recarregamento único ao trocar de versão. Cache `solis-v1.8`. Assets
+inalterados (357/357). Simulação local com 120 falhas de rede injetadas:
+100%, jogo abriu, seletor de ZIPs nunca exibido. Teste em iPhone real
+pendente — abrir no Safari (não dentro do WhatsApp).
